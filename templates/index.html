@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Raghuvir Equity Scanner</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <div class="app-shell">
+        <header class="top-bar">
+            <div class="brand">
+                <div class="logo-lines"></div>
+                <h1>Raghuvir Equity Scanner</h1>
+            </div>
+            <div class="status-pill" id="connectionStatus">Disconnected</div>
+        </header>
+
+        <section class="action-panel">
+            <button id="startBtn" class="action-btn primary">Start</button>
+            <button id="enterBtn" class="action-btn">Enter</button>
+            <button id="stopBtn" class="action-btn danger">Stop</button>
+            <button id="settingsBtn" class="action-btn">Settings</button>
+        </section>
+
+        <section class="remote-access-hint" id="remoteAccessHint" aria-label="Remote access">
+            <strong>Phone / other device:</strong>
+            <span id="accessUrlLine">Use the same URL you use on this PC (server LAN IP and port). Ensure Windows Firewall allows the app port (e.g. 5001).</span>
+        </section>
+
+        <section class="summary-panel">
+            <div class="metric-card">
+                <span>Universe Symbols</span>
+                <strong id="universeCount">0</strong>
+            </div>
+            <div class="metric-card">
+                <span>Fyers Objects</span>
+                <strong id="objectsCount">0</strong>
+            </div>
+            <div class="metric-card">
+                <span>Last Action</span>
+                <strong id="lastAction">Idle</strong>
+            </div>
+        </section>
+
+        <section class="content-grid">
+            <section class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>SYMBOL</th>
+                        </tr>
+                    </thead>
+                    <tbody id="universeBody">
+                        <tr><td colspan="2">No universe loaded yet.</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section class="table-wrap live-wrap">
+                <table class="live-scanner-table">
+                    <thead>
+                        <tr>
+                            <th>HIT #</th>
+                            <th>SYMBOL</th>
+                            <th>LTP</th>
+                            <th>TIME STEP</th>
+                            <th>RVOL</th>
+                            <th>LTP %</th>
+                            <th>VALUE (Cr)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="liveScannerBody">
+                        <tr><td colspan="7">No scanner matches yet.</td></tr>
+                    </tbody>
+                </table>
+            </section>
+        </section>
+
+        <section class="log-wrap">
+            <h2>Console Logs</h2>
+            <pre id="logConsole">Waiting for actions...</pre>
+        </section>
+    </div>
+
+    <div id="settingsModal" class="modal hidden">
+        <div class="modal-card">
+            <h3>Tick Query Criteria</h3>
+            <div class="settings-line">
+                <label>Value &gt;</label>
+                <input id="minValueCrInput" type="number" min="0.1" step="0.1" value="4">
+                <span>Cr</span>
+            </div>
+            <div class="settings-line">
+                <label>Volume &gt; SMA x</label>
+                <input id="volumeMultiplierInput" type="number" min="1" step="1" value="30">
+            </div>
+            <div class="settings-line">
+                <label>SMA Period</label>
+                <input id="smaPeriodInput" type="number" min="1" step="1" value="1125">
+            </div>
+            <div class="settings-actions">
+                <button id="settingsCloseBtn" class="action-btn">Close</button>
+                <button id="settingsSaveBtn" class="action-btn primary">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
