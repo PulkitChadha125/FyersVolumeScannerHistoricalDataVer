@@ -162,6 +162,17 @@ tbody tr.scanner-row-new td {
     box-shadow: inset 3px 0 0 #f5c542;
 }
 
+tbody tr.scanner-row-repeat td {
+    background: linear-gradient(90deg, rgba(56, 201, 115, 0.28), rgba(56, 201, 115, 0.07));
+    box-shadow: inset 3px 0 0 #2fbf71;
+}
+
+/* If a row is both new and repeated, keep the "new" accent visible. */
+tbody tr.scanner-row-repeat.scanner-row-new td {
+    background: linear-gradient(90deg, rgba(255, 214, 102, 0.35), rgba(56, 201, 115, 0.18));
+    box-shadow: inset 3px 0 0 #f5c542;
+}
+
 .remote-access-hint {
     margin: 12px 0 4px;
     padding: 10px 12px;

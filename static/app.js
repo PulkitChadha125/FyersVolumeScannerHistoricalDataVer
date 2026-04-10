@@ -69,12 +69,23 @@ function renderScannerMatches(matches) {
         liveScannerBody.innerHTML = "<tr><td colspan='7'>No scanner matches yet.</td></tr>";
         return;
     }
+    const symbolCounts = new Map();
+    for (const row of matches) {
+        const symbol = String(row.symbol || "").trim();
+        if (!symbol) continue;
+        symbolCounts.set(symbol, (symbolCounts.get(symbol) || 0) + 1);
+    }
     matches.forEach((row) => {
         const ltpChange = Number(row.ltp_change_pct || 0);
         const ltpChangeText = `${ltpChange >= 0 ? "+" : ""}${ltpChange.toFixed(2)}%`;
         const rvolX = Number(row.relative_volume_x || 0);
         const rvolPct = Number(row.relative_volume_pct || 0);
+        const symbol = String(row.symbol || "").trim();
+        const isRepeatedSymbol = symbol && (symbolCounts.get(symbol) || 0) > 1;
         const tr = document.createElement("tr");
+        if (isRepeatedSymbol) {
+            tr.classList.add("scanner-row-repeat");
+        }
         if (rowIsNewHit(row)) {
             tr.classList.add("scanner-row-new");
         }
@@ -176,10 +187,7 @@ async function loadSettings() {
 }
 
 function startStatusPolling() {
-    if (statusPoller) {
-        clearInterval(statusPoller);
-    }
-    statusPoller = setInterval(async () => {
+    const pollStatus = async () => {
         try {
             const res = await fetch("/api/status");
             const data = await res.json();
@@ -194,11 +202,19 @@ function startStatusPolling() {
             connectionStatusEl.textContent = data.scanner_active ? "Live" : "Connected";
             if (data.scanner_active) {
                 connectionStatusEl.classList.add("live");
+            } else {
+                connectionStatusEl.classList.remove("live");
             }
         } catch (error) {
             // Keep UI stable silently during polling.
         }
-    }, 2000);
+    };
+
+    if (statusPoller) {
+        clearInterval(statusPoller);
+    }
+    pollStatus();
+    statusPoller = setInterval(pollStatus, 2000);
 }
 
 async function hitApi(endpoint) {
@@ -292,3 +308,6 @@ settingsSaveBtn.addEventListener("click", async () => {
         setLogs([`Settings save failed: ${error}`]);
     }
 });
+
+// Restore existing state on refresh/reopen without clicking Start/Enter.
+startStatusPolling();

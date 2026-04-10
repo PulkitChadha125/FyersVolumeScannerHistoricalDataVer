@@ -21,6 +21,7 @@ CREDENTIALS_CSV = BASE_DIR / "fyerscredentials2.csv"
 LOGIN_DETAILS_JSON = BASE_DIR / "fyers_login_details.json"
 UNIVERSE_CSV = BASE_DIR / "NSE_EQ_symbols.csv"
 COMBINED_SYMBOL_CSV = BASE_DIR / "combinedsymbol.csv"
+RUNTIME_STATE_JSON = BASE_DIR / "scanner_runtime_state.json"
 MAX_SCANNER_HIT_ROWS = 1000
 MAX_LIVE_CHECK_RING = 200
 MAX_APP_LOG_LINES = 1200
@@ -67,6 +68,51 @@ F1 = None
 F2 = None
 F3 = None
 F4 = None
+
+
+def _persist_runtime_state() -> None:
+    with state.lock:
+        payload = {
+            "scan_generation": state.scan_generation,
+            "scanner_hit_seq": state.scanner_hit_seq,
+            "live_check_seq": state.live_check_seq,
+            "scanner_hit_history": list(state.scanner_hit_history),
+            "settings": dict(state.settings),
+            "logs": state.logs[-MAX_APP_LOG_LINES:],
+            "saved_at": datetime.now().isoformat(timespec="seconds"),
+        }
+    try:
+        RUNTIME_STATE_JSON.write_text(json.dumps(payload, ensure_ascii=True, indent=2), encoding="utf-8")
+    except Exception as exc:
+        state.append_log(f"WARN: failed to persist runtime state ({exc})")
+
+
+def _restore_runtime_state() -> None:
+    if not RUNTIME_STATE_JSON.exists():
+        return
+    try:
+        payload = json.loads(RUNTIME_STATE_JSON.read_text(encoding="utf-8"))
+        hit_history = payload.get("scanner_hit_history", [])
+        restored_hits = deque(
+            [row for row in hit_history if isinstance(row, dict)],
+            maxlen=MAX_SCANNER_HIT_ROWS,
+        )
+        with state.lock:
+            state.scan_generation = int(payload.get("scan_generation", 0) or 0)
+            state.scanner_hit_seq = int(payload.get("scanner_hit_seq", 0) or 0)
+            state.live_check_seq = int(payload.get("live_check_seq", 0) or 0)
+            state.scanner_hit_history = restored_hits
+            settings_payload = payload.get("settings", {})
+            if isinstance(settings_payload, dict):
+                for k in ("min_value_cr", "volume_multiplier", "sma_period"):
+                    if k in settings_payload:
+                        state.settings[k] = float(settings_payload[k])
+            logs_payload = payload.get("logs", [])
+            if isinstance(logs_payload, list):
+                state.logs = [str(x) for x in logs_payload][-MAX_APP_LOG_LINES:]
+        state.append_log(f"Restored runtime state with {len(restored_hits)} historical hit rows")
+    except Exception as exc:
+        state.append_log(f"WARN: unable to restore runtime state ({exc})")
 
 
 def _field_value(row, *names: str) -> str:
@@ -486,6 +532,7 @@ def _scan_latest_market_data_loop() -> None:
                                 "updated_epoch": perf_counter(),
                             }
                         )
+                    _persist_runtime_state()
                     state.append_log(
                         f"[LIVE HIT] hit_id={hit_id} {symbol} via {fyers_label} | "
                         f"cond1(value>={current_settings['min_value_cr']:.2f}Cr)={cond_value} | "
@@ -544,6 +591,7 @@ def _run_start_pipeline(auto_mode: bool = False) -> tuple[int, int, int]:
         state.live_check_seq = 0
         state.live_checks_recent.clear()
         state.is_running = True
+    _persist_runtime_state()
     # Let any previous live scanner loop exit cleanly before rebuilding references.
     sleep(0.2)
 
@@ -674,6 +722,7 @@ def settings():
         state.settings["min_value_cr"] = min_value_cr
         state.settings["volume_multiplier"] = volume_multiplier
         state.settings["sma_period"] = sma_period
+    _persist_runtime_state()
     state.append_log(
         f"Settings updated: min_value_cr={min_value_cr:.2f}, volume_multiplier={volume_multiplier:.2f}, sma_period={sma_period:.0f}"
     )
@@ -701,5 +750,6 @@ def status():
 
 
 if __name__ == "__main__":
+    _restore_runtime_state()
     _ensure_scheduler_started()
     app.run(debug=True, use_reloader=False, host="0.0.0.0", port=5001)

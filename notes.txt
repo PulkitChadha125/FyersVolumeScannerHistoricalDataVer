@@ -1,0 +1,53 @@
+Parallel historical/LTP scan approach (4 + 5 apps)
+
+Goal
+- Use 9 enabled Fyers app credentials from fyerscredentials2.csv.
+- Run two concurrent workers so total scan time drops and hits appear faster.
+
+Worker split
+- Worker A controls first 4 app credentials (F1-F4).
+- Worker B controls next 5 app credentials (F5-F9).
+- Universe symbol list is split into two halves:
+  - First half -> Worker A
+  - Second half -> Worker B
+
+Per-worker execution model
+- Each worker loops continuously on its assigned symbols.
+- Inside a worker, API usage is round-robin across that worker's apps.
+- Per app rule: max ~9 calls/second (paced), then rotate to next app.
+- Keep per-app limiter state independent for each credential.
+
+Concurrency choice
+- Implement with two Python threads first (simpler with current codebase).
+- Avoid mixing thread scheduling + asyncio refactor in first implementation.
+- Asyncio can be considered later if needed.
+
+Scanner behavior
+- Both workers fetch latest candle/LTP in parallel.
+- As soon as a symbol satisfies scanner conditions, append a new hit row.
+- Do not overwrite old hit rows for same symbol; keep append-only history.
+- UI shows newest hits at top and highlights recent rows.
+
+Safety/robustness rules
+- One FyersModel/session per credential (no unsafe shared client usage).
+- Protect shared scanner-hit structures with lock.
+- Keep worker failures isolated so one worker crash does not stop the other.
+- Keep retry/backoff for rate-limit responses.
+
+Expected effect
+- Throughput should improve meaningfully vs single-lane scan.
+- Real speedup depends on API/network behavior and retries, not thread count alone.
+
+CSV format (fyerscredentials2.csv)
+Required columns:
+- credential_name
+- app_id
+- secret_key
+- redirect_uri
+- fy_id (recommended; fallback can be app_id if code allows)
+- totp_key
+- pin
+- enabled (TRUE/FALSE)
+
+Example row shape:
+MyApp5,XXXX-100,secret,https://...,ABCD123,BASE32TOTP,1234,TRUE
